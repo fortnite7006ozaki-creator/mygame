@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Wall Game</title>
+    <style>
+        /* 画面全体を固定 */
+        html, body { 
+            margin: 0; padding: 0; width: 100%; height: 100%; 
+            overflow: hidden; background: #87CEEB; /* 空色 */
+            touch-action: none;
+        }
+        canvas { 
+            display: block; width: 100%; height: 100%; 
+        }
+        #info {
+            position: absolute; top: 10%; width: 100%; text-align: center;
+            font-family: sans-serif; color: white; font-weight: bold;
+            text-shadow: 2px 2px 0 #000; pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        <div id="score">TAP TO START</div>
+        <div id="sub"></div>
+    </div>
+    <canvas id="g"></canvas>
+
+    <script>
+    const canvas = document.getElementById("g");
+    const ctx = canvas.getContext("2d");
+    const scoreEl = document.getElementById("score");
+    const subEl = document.getElementById("sub");
+
+    let w, h, bird, pipes, score, streak, frame, state = 'WAIT';
+
+    // 1. 画面サイズを決定する
+    function initSize() {
+        w = window.innerWidth;
+        h = window.innerHeight;
+        canvas.width = w;
+        canvas.height = h;
+        bird = { x: w * 0.2, y: h / 2, vy: 0, r: 15 };
+        pipes = [];
+    }
+
+    // 2. ゲーム開始
+    function gameStart() {
+        state = 'PLAY';
+        score = 0;
+        streak = 0;
+        frame = 0;
+        pipes = [];
+        bird.y = h / 2;
+        bird.vy = -7; // 最初のジャンプ
+        scoreEl.innerText = "0";
+        subEl.innerText = "";
+        
+        // 最初の壁
+        addPipe();
+    }
+
+    function addPipe() {
+        const gap = 200;
+        const min = 50;
+        const top = Math.random() * (h - gap - min * 2) + min;
+        pipes.push({ x: w, t: top, g: gap, p: false });
+    }
+
+    function update() {
+        if (state !== 'PLAY') return;
+
+        bird.vy += 0.4; // 重力
+        bird.y += bird.vy;
+
+        // 画面外チェック
+        if (bird.y < 0 || bird.y > h) state = 'END';
+
+        // 壁の移動
+        if (frame % 90 === 0) addPipe();
+        
+        pipes.forEach(p => {
+            p.x -= 4; // スピード
+
+            // 当たり判定
+            if (bird.x + 15 > p.x && bird.x - 15 < p.x + 50) {
+                if (bird.y - 15 < p.t || bird.y + 15 > p.t + p.g) state = 'END';
+            }
+
+            // スコア判定
+            if (!p.p && p.x + 50 < bird.x) {
+                p.p = true;
+                score++;
+                streak++;
+                if (streak % 10 === 0) score += 10;
+                scoreEl.innerText = score;
+                if (streak % 10 === 0) subEl.innerText = "BONUS +10!";
+                else subEl.innerText = "";
+            }
+        });
+
+        if (state === 'END') {
+            scoreEl.innerText = "GAME OVER";
+            subEl.innerText = "Score: " + score + " / Tap to Retry";
+        }
+
+        pipes = pipes.filter(p => p.x > -100);
+        frame++;
+    }
+
+    function draw() {
+        // 背景
+        ctx.fillStyle = "#87CEEB";
+        ctx.fillRect(0, 0, w, h);
+
+        // 壁
+        ctx.fillStyle = "#228B22"; // 緑
+        pipes.forEach(p => {
+            ctx.fillRect(p.x, 0, 50, p.t);
+            ctx.fillRect(p.x, p.t + p.g, 50, h);
+        });
+
+        // 鳥
+        ctx.fillStyle = "#FFD700"; // 金色
+        ctx.beginPath();
+        ctx.arc(bird.x, bird.y, 15, 0, Math.PI * 2);
+        ctx.fill();
+
+        update();
+        requestAnimationFrame(draw);
+    }
+
+    // 3. 操作イベント
+    function touch(e) {
+        if (e.cancelable) e.preventDefault();
+        if (state === 'PLAY') {
+            bird.vy = -7; // ジャンプ
+        } else {
+            gameStart();
+        }
+    }
+
+    window.addEventListener("touchstart", touch, {passive: false});
+    window.addEventListener("mousedown", touch);
+    window.addEventListener("resize", initSize);
+
+    // 起動
+    initSize();
+    draw();
+    </script>
+</body>
+</html>
